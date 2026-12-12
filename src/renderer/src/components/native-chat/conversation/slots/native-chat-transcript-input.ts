@@ -47,6 +47,7 @@ export type NativeChatTranscriptSlotsInput = {
   /** A bot's own chat: item bookkeeping leaves it, asks draw as Needs you cards, and background
    *  updates fold (`nativeChatBotChatFolds`). */
   botChat?: boolean
+  supervisorMode?: boolean
   unfoldBotUpdates?: boolean
   /** A subagent's sheet: read-only history whose replies draw no action row. */
   inSubagentSheet?: boolean

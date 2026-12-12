@@ -1239,6 +1239,8 @@
       "pictureCurrent": "当前头像",
       "agent": "智能体",
       "agentModelDescription": "用于 bot 的对话和自动化。模型和选项更改会在现有主聊天的下一条消息时生效。",
+      "supervisorMode": "主管模式",
+      "supervisorDescription": "把工作分派给其他 Bot 或 Agent，再汇总结果。对话默认收起命令，审批和错误仍然显示。",
       "permissions": "权限",
       "permissionsDescription": "适用于新聊天和现有主聊天。",
       "active": "已启用",

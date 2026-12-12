@@ -91,7 +91,11 @@ async function modelCatalogRequest(ctx: HandlerContext, agent: TuiAgent) {
       runtimeId: workspace._meta.runtimeId
     }
   }
-  const { result, _meta } = await readInstalledAgents(ctx.client)
+  return hostModelCatalogRequest(ctx.client, agent)
+}
+
+async function hostModelCatalogRequest(client: HandlerContext['client'], agent: TuiAgent) {
+  const { result, _meta } = await readInstalledAgents(client)
   const refusal = installedAgentRefusal(agent, result.agents, result.settings?.disabledTuiAgents)
   if (refusal) {
     throw new RuntimeClientError(refusal.code, refusal.message, refusal.data)
@@ -190,6 +194,32 @@ async function readModelCatalogResponse(
     previousKey = nextKey
   }
   return response
+}
+
+/** A bot lives on the connected host, not necessarily in the caller's workspace. */
+export async function checkBotAgentChoice(
+  client: HandlerContext['client'],
+  agent: TuiAgent,
+  model?: string,
+  effort?: string
+): Promise<void> {
+  const { method, params, runtimeId } = await hostModelCatalogRequest(client, agent)
+  if (!model && !effort) {
+    return
+  }
+  const response = await readModelCatalogResponse(client, method, params, runtimeId)
+  const catalog = listedCatalog(agent, response.result)
+  const row = catalog.models.find((entry) => (model ? entry.id === model : entry.isDefault))
+  if (
+    !row ||
+    (effort &&
+      ![...row.efforts, ...(row.chatEfforts ?? [])].some((entry) => entry.value === effort))
+  ) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `Choose a listed model and effort from orca agent models --agent ${agent} --json.`
+    )
+  }
 }
 
 export const AGENT_MODEL_HANDLERS: Record<string, CommandHandler> = {

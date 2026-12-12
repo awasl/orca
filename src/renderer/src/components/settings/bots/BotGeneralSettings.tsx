@@ -1,5 +1,7 @@
 // A bot's general settings, one subpage each: its agent and model, and its permissions.
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
+import { Switch } from '@/components/ui/switch'
+import { useSharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { Check, Settings } from 'lucide-react'
 import { toast } from 'sonner'
 import { PermissionDefaultBadge } from '@/components/agent/launch-settings/AgentPermissionChoiceItems'
@@ -24,7 +26,8 @@ import {
 } from '@/components/native-chat/session/options/controls/native-chat-permission-mode-labels'
 import {
   SettingsControlsOffContext,
-  SettingsInsetGroup
+  SettingsInsetGroup,
+  SettingsInsetRow
 } from '@/components/bots/settings-view/BotSettingsRows'
 import { openAgentSettingsAction } from '@/components/settings/navigation/open-agent-settings'
 import { useTranslate } from '@/i18n/use-translate'
@@ -51,6 +54,10 @@ type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 /** Agent and model: the picker, under its label at any width; switching agents asks first. */
 export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }): React.JSX.Element {
   const t = useTranslate()
+  const controlsOff = useContext(SettingsControlsOffContext)
+  const shared = useSharedBotHostOf(bot.hostId) !== null
+  const [saving, setSaving] = useState(false)
+  const supervisorLabel = t('settings.bots.supervisorMode', 'Supervisor mode')
   const menu = useBotAgentMenu(bot.hostId, true, bot.agent)
   const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
   const defaultModelHint = useBotSettingsModel(bot, worktreeId)
@@ -74,7 +81,7 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
   }
   return (
     <SettingsInsetGroup>
-      <div className="flex flex-col gap-2 px-3 py-2.5">
+      <div data-inset-row="" className="flex flex-col gap-2 px-3 py-2.5">
         <div className="min-w-0 text-[13px]">
           <div className="font-medium leading-[18px]">{t('settings.bots.agent', 'Agent')}</div>
           <p className="text-xs leading-4 text-muted-foreground">
@@ -95,6 +102,27 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
           onChange={(setup) => void setAgentSetup(setup)}
         />
       </div>
+      {!shared && (
+        <SettingsInsetRow
+          title={supervisorLabel}
+          wrapDetail
+          detail={t(
+            'settings.bots.supervisorDescription',
+            'Delegate work to bots and agents, then report results. Commands fold away in this chat. Approvals and errors stay visible.'
+          )}
+          end={
+            <Switch
+              aria-label={supervisorLabel}
+              disabled={controlsOff || saving}
+              checked={bot.supervisorMode === true}
+              onCheckedChange={(supervisorMode) => {
+                setSaving(true)
+                void update({ supervisorMode }).finally(() => setSaving(false))
+              }}
+            />
+          }
+        />
+      )}
     </SettingsInsetGroup>
   )
 }

@@ -175,6 +175,8 @@ export const BotSchema = lazyZodSchema(() =>
     /** Rotated when an explicit picture choice repairs a lost revision history. */
     avatarRevisionEpoch: z.uuid().optional().catch(undefined),
     paused: z.boolean(),
+    /** Opt-in coordination and quieter transcripts. It never grants extra permissions. */
+    supervisorMode: z.boolean().optional().catch(undefined),
     /** An owner's override; absent, the bot's chats start like any native chat. */
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
     /** On Default, by Home chat: the mode Orca last gave it, at creation or from the Settings default,

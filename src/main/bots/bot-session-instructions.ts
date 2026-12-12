@@ -31,7 +31,7 @@ type BotSessionLaunch = Pick<
 /** A bot session's preamble, read from the folder it runs in, recorded as what its agent has. */
 export async function botSessionInstructions(
   context: Pick<BotTurnContext, 'launched' | 'linkedSkillsLaunched'>,
-  bots: readonly (Pick<Bot, 'id' | 'name' | 'agent' | 'folderWorkspaceId'> &
+  bots: readonly (Pick<Bot, 'id' | 'name' | 'agent' | 'folderWorkspaceId' | 'supervisorMode'> &
     Partial<Pick<Bot, 'skillProjects'>>)[],
   record: BotSessionLaunch,
   launchDirectory: string,
@@ -59,7 +59,8 @@ export async function botSessionInstructions(
         files,
         startsFresh(record),
         {
-          block: botRulesBlock(agent),
+          agent,
+          block: botRulesBlock(agent, bot.supervisorMode),
           name: bot.name,
           delivered: rulesDelivered(record),
           recorded: record.instructionsKey ?? null,

@@ -18,10 +18,8 @@ import type { NativeChatMessage } from '../../../../../../shared/native-chat/nat
 import { useNativeChatWorkers } from '../../native-chat-workers-context'
 import { useBotRequestFoldedMail } from '../../bot-request-folded-mail'
 import { NativeChatToolRunWindowContext } from '../../tools/runs/native-chat-tool-run-window-context'
-import {
-  NativeChatBotAnswerContext,
-  useNativeChatInBotChat
-} from '../../messages/rows/native-chat-bot-answer-context'
+import { NativeChatBotAnswerContext } from '../../messages/rows/native-chat-bot-answer-context'
+import { useBotForChat } from '../../../bots/bot-workspace'
 import { useNativeChatAntigravityAuth } from '../../antigravity-auth/native-chat-antigravity-auth'
 import { antigravityNoticeOffersAuthRecovery } from '../../antigravity-auth/NativeChatAntigravityAuthRecovery'
 import { NativeChatInSubagentSheet } from '../../subagents/native-chat-subagent-sheet-context'
@@ -136,7 +134,9 @@ export function useNativeChatTranscriptSlots({
     ]
   )
   const workers = useNativeChatWorkers()
-  const botChat = useNativeChatInBotChat()
+  const chatBot = useBotForChat(visualOwner)
+  const botChat = chatBot !== null
+  const supervisorMode = chatBot?.supervisorMode === true && !inSubagentSheet
   const botAnswers = useContext(NativeChatBotAnswerContext) || botChat
   const { findActive } = useContext(NativeChatToolRunWindowContext)
   const unfoldedForFind = useDeferredValue(botChat && findActive, false)
@@ -248,6 +248,7 @@ export function useNativeChatTranscriptSlots({
       leavingTurnKeys,
       botAnswers,
       botChat,
+      supervisorMode,
       usageLimitNoticeDraws,
       unfoldBotUpdates: unfoldedForFind,
       inSubagentSheet,
@@ -257,6 +258,7 @@ export function useNativeChatTranscriptSlots({
     [
       botAnswers,
       botChat,
+      supervisorMode,
       unfoldedForFind,
       inSubagentSheet,
       foldedRequestMail,
