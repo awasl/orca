@@ -87,6 +87,10 @@ export const BotLarkConnectManual = lazyZodSchema(() =>
     appSecret: z.string().trim().min(1).max(256)
   })
 )
+export const BotGatewayResume = lazyZodSchema(() =>
+  z.object({ botId: Id, source: z.enum(['lark', 'telegram']), accountId: Id }).strict()
+)
+
 export const BotLarkAppId = lazyZodSchema(() => z.object({ appId: Id }))
 export const BotLarkPeople = lazyZodSchema(() => z.object({ appId: Id, query: Query }))
 export const BotLarkDisconnect = lazyZodSchema(() => z.object({ botId: Id, appId: Id }))

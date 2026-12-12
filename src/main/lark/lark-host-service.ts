@@ -11,6 +11,7 @@ import {
   LarkCredentialStore,
   type LarkAppCredential
 } from './lark-credential-store'
+import { resumeLarkForBot } from './lark-resume'
 import { LarkRestClient } from './lark-rest-client'
 import { LarkRouter } from './lark-router'
 import { LarkStateStore } from './lark-state-store'
@@ -48,16 +49,17 @@ export class LarkHostService {
       new LarkCredentialStore(defaultLarkCredentialStorePath(deps.userDataPath))
     this.stateStore =
       deps.stateStore ?? new LarkStateStore(join(deps.userDataPath, 'lark-state.json'))
+    const botFor = (appId: string) =>
+      deps.getBots().find((b) => b.id === this.appsCache.get(appId)?.botId)
     this.bridge = new LarkBridge({
       seam: deps.seam,
       host: deps.host,
       stateStore: this.stateStore,
       getClient: (appId) => this.clients.get(appId) ?? null,
       listConnectedAppIds: () => [...this.clients.keys()],
-      getBotNameForApp: (appId) => {
-        const app = this.appsCache.get(appId)
-        return this.deps.getBots().find((b) => b.id === app?.botId)?.name ?? app?.botName ?? 'Orca'
-      },
+      isSupervisor: (appId) => Boolean(botFor(appId)?.supervisorMode),
+      getBotNameForApp: (appId) =>
+        botFor(appId)?.name ?? this.appsCache.get(appId)?.botName ?? 'Orca',
       resolveActorName: (appId, openId) =>
         resolveLarkActorName(appId, openId, {
           app: this.appsCache.get(appId),
@@ -234,6 +236,12 @@ export class LarkHostService {
     return this.deps.domainOverride
   }
   getRestClient = (appId: string): LarkRestClient | null => this.clients.get(appId) ?? null
+
+  resumeForBot(botId: string, appId: string, ownerOpenId?: string) {
+    // Do not reload saved credentials while a disconnect or initial sync is in flight.
+    const app = this.started && this.isEnabled() ? this.appsCache.get(appId) : undefined
+    return resumeLarkForBot(this, app, botId, ownerOpenId)
+  }
 
   async updateAppMetadata(
     appId: string,

@@ -1,17 +1,11 @@
 // Bridges TelegramRouter events to ExternalConversationSeam, live status, inline buttons & outbox.
 import type { Bot } from '../../shared/bot-types'
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
-import type {
-  ConversationEvent,
-  ConversationSnapshot
-} from '../external-conversations/external-conversation-events'
+import type { ConversationWatchListener } from '../external-conversations/external-conversation-events'
+import { allowGatewayPrompt } from '../external-conversations/supervisor-gateway'
 import type { ExternalConversationHost } from '../external-conversations/external-conversation-host'
 import type { ExternalConversationSeam } from '../external-conversations/external-conversation-seam'
-import {
-  parseTelegramConversationExternalId,
-  type TelegramRoutedCallback,
-  type TelegramRoutedMessage
-} from './telegram-addressing'
+import * as addressing from './telegram-addressing'
 import type { TelegramBotApiClient } from './telegram-bot-api'
 import {
   buildStopKeyboard,
@@ -92,7 +86,7 @@ export class TelegramBridge {
   }
 
   async deliverScheduledReply(externalId: string, markdown: string): Promise<boolean> {
-    const target = parseTelegramConversationExternalId(externalId)
+    const target = addressing.parseTelegramConversationExternalId(externalId)
     const client = target ? this.deps.getClient(target.telegramBotId) : null
     if (!target || !client) {
       return false
@@ -109,7 +103,7 @@ export class TelegramBridge {
     return true
   }
 
-  async dispatchInbound(routed: TelegramRoutedMessage): Promise<void> {
+  async dispatchInbound(routed: addressing.TelegramRoutedMessage): Promise<void> {
     const seam = this.deps.seam()
     const client = this.deps.getClient(routed.botRef.telegramBotId)
     if (!seam || !client) {
@@ -129,7 +123,8 @@ export class TelegramBridge {
       return
     }
     this.startWatching()
-    const { target, externalId, message } = routed
+    const { target, message } = routed
+    const { externalId, target: chatTarget } = addressing.telegramGateway(routed)
     const msgId = message.message_id
     const key = { source: 'telegram' as const, externalId }
     const deliveryId = `tg:${target.telegramBotId}:${target.chatId}:${msgId}`
@@ -167,7 +162,7 @@ export class TelegramBridge {
         !sent || (sent.outcome === 'refused' && sent.reason === 'chat_gone')
           ? await seam.start(host, key, deliveryId, {
               agent: routed.bot.agent,
-              target: { kind: routed.isDm ? 'bot-chat' : 'bot', botId: routed.bot.id },
+              target: chatTarget,
               prompt: text,
               asker,
               reply
@@ -182,7 +177,7 @@ export class TelegramBridge {
     }
   }
 
-  handleCallback(cb: TelegramRoutedCallback): Promise<void> {
+  handleCallback(cb: addressing.TelegramRoutedCallback): Promise<void> {
     const client = this.deps.getClient(cb.botRef.telegramBotId)
     if (!client) {
       return Promise.resolve()
@@ -257,14 +252,22 @@ export class TelegramBridge {
     this.retryTimers.set(id, timer)
   }
 
-  private async handleSeamEvent(event: ConversationEvent | ConversationSnapshot): Promise<void> {
+  private async handleSeamEvent(event: Parameters<ConversationWatchListener>[0]): Promise<void> {
     if (event.kind === 'snapshot' || event.conversation.source !== 'telegram') {
       return
     }
     const { externalId } = event.conversation
-    const target = parseTelegramConversationExternalId(externalId)
+    const target = addressing.parseTelegramConversationExternalId(externalId)
     const client = target ? this.deps.getClient(target.telegramBotId) : null
     if (!target || !client) {
+      return
+    }
+    const bot = this.deps.getBotForTelegramId(target.telegramBotId)
+    const direct = target.kind === 'dm' || target.chatId > 0
+    if (
+      event.kind === 'prompt' &&
+      !allowGatewayPrompt(bot?.supervisorMode, direct, externalId, event.prompt)
+    ) {
       return
     }
     if (event.kind === 'activity') {
@@ -296,8 +299,8 @@ export class TelegramBridge {
         this.prompts.set(posted.token, posted.entry)
       }
     } else if (event.kind === 'turn-ended') {
-      const bot = this.deps.getBotForTelegramId(target.telegramBotId)
-      if (event.origin === 'local' && bot?.telegramMirror && event.lastAssistantMessage?.trim()) {
+      const mirror = bot?.telegramMirror && !bot.supervisorMode
+      if (mirror && event.origin === 'local' && event.lastAssistantMessage?.trim()) {
         await deliverTelegramAnswer({
           client,
           stateStore: this.deps.stateStore,

@@ -10,7 +10,13 @@ import { LarkHostService } from '../../../lark/lark-host-service'
 import { LarkRestClient } from '../../../lark/lark-rest-client'
 import { LarkStateStore } from '../../../lark/lark-state-store'
 import type { RpcContext } from '../core'
+import { resumeSupervisorGateway } from './bots-gateways'
 import { BOT_LARK_METHODS } from './bots-lark'
+
+// The production transport no longer uses global fetch directly. Keep QR registration offline.
+vi.mock('../../../network/main-session-fetch', () => ({
+  mainSessionFetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args)
+}))
 
 const APP_ID = 'cli_a1b2c3d4e5f60001'
 const APP_ID_QR = 'cli_a1b2c3d4e5f60002'
@@ -389,6 +395,31 @@ describe('BOT_LARK_METHODS', () => {
     expect(
       await callMethod('bots.lark.disconnect', { botId: 'bot-scout', appId: APP_ID_QR }, ctx)
     ).toEqual({ ok: true, value: undefined })
+  })
+
+  it('shares an in-flight reconnect only with owner devices and never revives detached credentials', async () => {
+    process.env.ORCA_TEST_LARK_CONNECTOR = '1'
+    const link = { appId: APP_ID, region: 'lark', ownerOpenId: 'ou_owner' } as const
+    bots = [{ ...makeBot([link]), supervisorMode: true }]
+    await store.saveApp({ ...link, appSecret: APP_SECRET, botId: 'bot-scout' })
+    await host.start()
+    const request = { botId: 'bot-scout', source: 'lark', accountId: APP_ID } as const
+    const first = resumeSupervisorGateway(request, { ...ctx, caller: { kind: 'desktop' } })
+    expect(() =>
+      resumeSupervisorGateway(request, { ...ctx, caller: { kind: 'local-cli' } })
+    ).toThrow('Only the owner')
+    const second = resumeSupervisorGateway(request, {
+      ...ctx,
+      caller: { kind: 'paired-device', deviceId: 'phone' }
+    })
+    expect(second).toBe(first)
+    expect(await first).toEqual({ ok: true, value: 'starting' })
+
+    await host.disconnectApp(APP_ID)
+    expect(await resumeSupervisorGateway(request, ctx)).toEqual({
+      ok: false,
+      error: 'gateway_unavailable'
+    })
   })
 
   it('auto-mints a live pairing code when unpaired and re-mints if the router code clears', async () => {

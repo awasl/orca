@@ -1,4 +1,8 @@
 // Conversation ID helpers, routing decision types, and Telegram addressing/callback helpers.
+import {
+  gatewayReplyAddress,
+  gatewayConversation
+} from '../external-conversations/supervisor-gateway'
 import type { Bot } from '../../shared/bot-types'
 import { escapeRegex } from '../../shared/text/regex-escaping'
 import type { TelegramCallbackQuery, TelegramChatType, TelegramMessage } from './telegram-api-types'
@@ -74,8 +78,12 @@ export function telegramConversationExternalId(t: TelegramConversationTarget): s
     : `${base}:${t.kind === 'topic' ? (t.threadId ?? 0) : (t.rootMessageId ?? 0)}`
 }
 
+export function telegramGateway(routed: TelegramRoutedMessage) {
+  return gatewayConversation(routed.bot, routed.externalId, routed.isDm ? routed : null)
+}
+
 export function parseTelegramConversationExternalId(id: string): TelegramConversationTarget | null {
-  const [prefix, telegramBotId, chatRaw, kind, refRaw] = id.split(':')
+  const [prefix, telegramBotId, chatRaw, kind, refRaw] = gatewayReplyAddress(id).split(':')
   const chatId = Number(chatRaw)
   if (prefix !== 'telegram' || !telegramBotId || !Number.isFinite(chatId)) {
     return null

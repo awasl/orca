@@ -3,11 +3,16 @@ import type { AgentJournalItemBody } from '../../shared/agent-session/journal/ag
 import type { ConnectorMessageAsker } from '../../shared/connector-message-asker'
 import { OWNER_ACTS_FOR, type BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import { storedConnectorAsker } from '../../shared/connector-message-asker'
+import { gatewayReplyAddress } from '../external-conversations/supervisor-gateway'
 import type { ConversationOpener } from '../external-conversations/external-conversation-types'
 
-// Every source's conversation id starts with its workspace (the cloud's botConversationId).
+// Scoped Telegram DMs start with a source tag, then the actual Telegram bot account.
 export function workspaceOf(externalId: string): string | null {
-  return externalId.split(':')[0] || null
+  const [workspace, account] = externalId.split(':', 2)
+  if (workspace === 'telegram' && gatewayReplyAddress(externalId) !== externalId) {
+    return account || null
+  }
+  return workspace || null
 }
 
 export function stampedPerson(

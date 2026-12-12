@@ -1,5 +1,7 @@
 import React from 'react'
 import { Plus } from 'lucide-react'
+import { useSharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
+import { BotSupervisorGateways } from '@/components/bots/BotSupervisorGateways'
 import { AddConnectorButton } from '@/components/bots/AddConnectorButton'
 import { BotAppBrandLogo } from '@/components/bots/apps/BotAppBrandLogo'
 import { BotToolAppRow } from '@/components/bots/apps/BotToolAppRow'
@@ -184,6 +186,7 @@ export function BotConnectorsSection({
   readOnly?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const shared = useSharedBotHostOf(bot.hostId) !== null
   const webhooks = useWebhooksConnector(bot)
   const inventory = useBotConnectorInventory(bot, 'apps')
   const entries = inventory.entries.filter(
@@ -214,14 +217,24 @@ export function BotConnectorsSection({
   return (
     <AddConnectorButton
       bot={bot}
-      trigger={(open) =>
-        entries.length === 0 ? (
+      trigger={(open, start) => {
+        const gateways =
+          bot.supervisorMode && !readOnly && !shared && page === null ? (
+            <BotSupervisorGateways
+              key={botConnectorRowKey(bot, 'gateways')}
+              bot={bot}
+              start={start}
+            />
+          ) : null
+        return entries.length === 0 ? (
           <section className="flex flex-col gap-0.5">
             <BotConnectorsHostNotice bot={bot} />
+            {gateways}
             <NoConnectors bot={bot} onAdd={readOnly ? null : open} />
           </section>
         ) : (
           <section className="flex flex-col gap-0.5" onKeyDown={onKeyDown}>
+            {gateways}
             <BotConnectorList
               title={t('settings.bots.connectors', 'Connectors')}
               onAdd={readOnly ? null : open}
@@ -237,7 +250,7 @@ export function BotConnectorsSection({
             </BotConnectorList>
           </section>
         )
-      }
+      }}
     />
   )
 }

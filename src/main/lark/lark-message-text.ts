@@ -1,5 +1,10 @@
 // Conversation ID helpers and message text/mention extraction for Feishu/Lark events.
+import {
+  gatewayReplyAddress,
+  gatewayConversation
+} from '../external-conversations/supervisor-gateway'
 import { asLarkRecord, asLarkString } from './lark-http-transport'
+import type { LarkRoutedMessage } from './lark-router-types'
 import type { LarkMessageMention } from './lark-ws-events'
 
 /** A post node's text; an anchor keeps its destination beside a different label (`label (href)`)
@@ -21,14 +26,23 @@ export function larkConversationExternalId(appId: string, containerId: string): 
   return `${appId}:${containerId}`
 }
 
+export function larkGateway(routed: LarkRoutedMessage, containerId: string) {
+  return gatewayConversation(
+    routed.bot,
+    larkConversationExternalId(routed.app.appId, containerId),
+    routed.isGroup ? null : { senderId: routed.event.senderOpenId, role: routed.role }
+  )
+}
+
 export function parseLarkConversationExternalId(
   externalId: string
 ): { appId: string; containerId: string } | null {
-  const idx = externalId.indexOf(':')
-  if (idx <= 0 || idx === externalId.length - 1) {
+  const address = gatewayReplyAddress(externalId)
+  const idx = address.indexOf(':')
+  if (idx <= 0 || idx === address.length - 1) {
     return null
   }
-  return { appId: externalId.slice(0, idx), containerId: externalId.slice(idx + 1) }
+  return { appId: address.slice(0, idx), containerId: address.slice(idx + 1) }
 }
 
 // These message types carry only resource keys and metadata, never readable text.

@@ -11,7 +11,10 @@ export function AddConnectorButton({
   trigger
 }: {
   bot: Bot
-  trigger: (open: () => void) => React.ReactNode
+  trigger: (
+    open: () => void,
+    start: ReturnType<typeof useConnectorSetup>['start']
+  ) => React.ReactNode
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const setup = useConnectorSetup(bot)
@@ -28,7 +31,7 @@ export function AddConnectorButton({
   }, [handedOff, inSettings, bot, start])
   return (
     <>
-      {trigger(() => setOpen(true))}
+      {trigger(() => setOpen(true), start)}
       {open ? (
         <LazyAddConnectorDialog
           bot={bot}
